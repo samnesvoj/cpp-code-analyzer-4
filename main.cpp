@@ -26,18 +26,18 @@
 #include "metric_accumulator_impl/accumulators.hpp"
 #include "metric_impl/metrics.hpp"
 
-int main(int argc, char *argv[]) {
+int run(int argc, char *argv[]) {
     analyzer::cmd::ProgramOptions options;
     if (!options.Parse(argc, argv))
         return 1;
-    using namespace analyser::metric::metric_impl;
-    analyser::metric::MetricExtractor metric_extractor;
+    using namespace analyzer::metric::metric_impl;
+    analyzer::metric::MetricExtractor metric_extractor;
     metric_extractor.RegisterMetric(std::make_unique<CyclomaticComplexityMetric>());
     metric_extractor.RegisterMetric(std::make_unique<CodeLinesCountMetric>());
     metric_extractor.RegisterMetric(std::make_unique<NamingStyleMetric>());
     metric_extractor.RegisterMetric(std::make_unique<CountParametersMetric>());
 
-    auto analysis = analyser::AnalyseFunctions(options.GetFiles(), metric_extractor);
+    auto analysis = analyzer::AnalyseFunctions(options.GetFiles(), metric_extractor);
 
     std::println("Analysis for every function:");
     std::ranges::for_each(analysis, [&](const auto &elem) {
@@ -50,8 +50,8 @@ int main(int argc, char *argv[]) {
         });
     });
 
-    analyser::metric_accumulator::MetricsAccumulator accumulator;
-    using namespace analyser::metric_accumulator::metric_accumulator_impl;
+    analyzer::metric_accumulator::MetricsAccumulator accumulator;
+    using namespace analyzer::metric_accumulator::metric_accumulator_impl;
     accumulator.RegisterAccumulator(CyclomaticComplexityMetric::kName, std::make_unique<SumAverageAccumulator>());
     accumulator.RegisterAccumulator(NamingStyleMetric::kName, std::make_unique<CategoricalAccumulator>());
     accumulator.RegisterAccumulator(CodeLinesCountMetric::kName, std::make_unique<SumAverageAccumulator>());
@@ -76,29 +76,38 @@ int main(int argc, char *argv[]) {
         std::println("    Average Parameters count per function: {}", cp_acc_metric.Get());
     };
 
-    auto analysis_by_files = analyser::SplitByFiles(analysis);
+    auto analysis_by_files = analyzer::SplitByFiles(analysis);
 
     std::ranges::for_each(analysis_by_files, [&accumulator, &print_accumulated_analysis](const auto &analysis) {
-        analyser::AccumulateFunctionAnalysis(analysis, accumulator);
+        analyzer::AccumulateFunctionAnalysis(analysis, accumulator);
         std::println();
         std::println("Accumulated Analysis for file {}:", analysis.front().first.filename);
         print_accumulated_analysis(accumulator);
         accumulator.ResetAccumulators();
     });
 
-    auto analysis_by_classes = analyser::SplitByClasses(analysis);
+    auto analysis_by_classes = analyzer::SplitByClasses(analysis);
 
     std::ranges::for_each(analysis_by_classes, [&accumulator, &print_accumulated_analysis](const auto &analysis) {
-        analyser::AccumulateFunctionAnalysis(analysis, accumulator);
+        analyzer::AccumulateFunctionAnalysis(analysis, accumulator);
         std::println();
-        std::println("Accumulated Analysis for сlass {}:", analysis.front().first.class_name.value());
+        std::println("Accumulated Analysis for class {}:", analysis.front().first.class_name.value());
         print_accumulated_analysis(accumulator);
         accumulator.ResetAccumulators();
     });
 
-    analyser::AccumulateFunctionAnalysis(analysis, accumulator);
+    analyzer::AccumulateFunctionAnalysis(analysis, accumulator);
     std::println();
     std::println("Accumulated Analysis for All Functions:");
     print_accumulated_analysis(accumulator);
     return 0;
+}
+
+int main(int argc, char *argv[]) {
+    try {
+        return run(argc, argv);
+    } catch (const std::exception &e) {
+        std::println(stderr, "Error: {}", e.what());
+        return 1;
+    }
 }
