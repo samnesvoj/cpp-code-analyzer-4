@@ -3,6 +3,8 @@ set(target metric_test)
 add_executable(${target}
     tests/code_lines_count.cpp
     tests/cyclomatic_complexity.cpp
+    tests/naming_style.cpp
+    tests/metric_extractor.cpp
     tests/parameters_count.cpp
 )
 
