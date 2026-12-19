@@ -1,56 +1,42 @@
 #include "metric_impl/parameters_count.hpp"
 
-#include <array>
-#include <cstdio>
-#include <cstdlib>
-#include <cstring>
-#include <filesystem>
-#include <fstream>
+#include <algorithm>
 #include <functional>
-#include <iostream>
 #include <ranges>
-#include <sstream>
-#include <string>
-#include <variant>
-#include <vector>
+#include <stdexcept>
+
+#include "ast.hpp"
 
 namespace analyzer::metric::metric_impl {
+
+namespace rs = std::ranges;
+namespace rv = std::ranges::views;
+
+namespace {
+
+bool IsParameter(const ast::Node &node) {
+    return node.type != "comment" && node.type != "keyword_separator" && node.type != "positional_separator";
+}
+
+}  // namespace
+
 std::string CountParametersMetric::Name() const { return kName; }
 
 MetricResult::ValueType CountParametersMetric::CalculateImpl(const function::Function &f) const {
-    auto &function_ast = f.ast;
-    // 1. Находим начало блока параметров
-    const std::string parameters_marker = "(parameters";
-    size_t params_start = function_ast.find(parameters_marker);
-    if (params_start == std::string::npos) {
-        return 0;
+    auto nodes = ast::Nodes(f.ast);
+    const auto is_list = [](const ast::Node &node) { return node.type == "parameters"; };
+    const auto list_node = rs::find_if(nodes, is_list);
+    if (list_node == nodes.end()) {
+        throw std::runtime_error("Function '" + f.name + "' has no parameters node in its AST");
     }
 
-    // 2. Находим конец блока параметров
-    size_t balance = 1;
-    size_t params_end = params_start + parameters_marker.length();
-    while (params_end < function_ast.size() && balance > 0) {
-        if (function_ast[params_end] == '(')
-            balance++;
-        else if (function_ast[params_end] == ')')
-            balance--;
-        params_end++;
-    }
-
-    // 3. Извлекаем подстроку с параметрами
-    std::string_view params_block(function_ast.data() + params_start, params_end - params_start);
-
-    // 4. Считаем параметры (идентификаторы или pattern-ы)
-    int count = 0;
-    size_t pos = 0;
-    const std::string id_marker = "(identifier";
-
-    while ((pos = params_block.find(id_marker, pos)) != std::string_view::npos) {
-        count++;
-        pos += id_marker.length();
-    }
-
-    return count;
+    const int child_indent = (*list_node).indent + ast::kIndentStep;
+    const auto count =
+        rs::count_if(nodes | rv::drop_while(std::not_fn(is_list)) | rv::drop(1) |
+                         rv::take_while([&](const ast::Node &node) { return node.indent >= child_indent; }) |
+                         rv::filter([&](const ast::Node &node) { return node.indent == child_indent; }),
+                     IsParameter);
+    return static_cast<int>(count);
 }
 
 }  // namespace analyzer::metric::metric_impl

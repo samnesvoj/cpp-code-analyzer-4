@@ -11,9 +11,12 @@
 #include <fstream>
 #include <functional>
 #include <iostream>
+#include <memory>
 #include <ranges>
 #include <sstream>
+#include <stdexcept>
 #include <string>
+#include <unordered_map>
 #include <variant>
 #include <vector>
 
@@ -41,9 +44,17 @@ struct MetricsAccumulator {
     }
     template <typename Accumulator>
     const Accumulator &GetFinalizedAccumulator(const std::string &metric_name) const {
-        auto metric_accululator = accumulators.at(metric_name);
-        metric_accululator->Finalize();
-        return dynamic_cast<const Accumulator&>(*metric_accululator);
+        const auto found = accumulators.find(metric_name);
+        if (found == accumulators.end()) {
+            throw std::runtime_error("No accumulator registered for metric '" + metric_name + "'");
+        }
+        found->second->Finalize();
+        const auto *accumulator = dynamic_cast<const Accumulator *>(found->second.get());
+        if (accumulator == nullptr) {
+            throw std::runtime_error("Accumulator registered for metric '" + metric_name +
+                                     "' has a different type than requested");
+        }
+        return *accumulator;
     }
     void AccumulateNextFunctionResults(const std::vector<metric::MetricResult> &metric_results) const;
 
