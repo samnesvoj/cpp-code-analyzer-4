@@ -10,6 +10,9 @@ find_package(GTest REQUIRED)
 find_package(range-v3 REQUIRED)
 find_package(Boost REQUIRED COMPONENTS program_options)
 
+include(CTest)
+enable_testing()
+
 include_directories(PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
 # Сначала настраиваем библиотеки, которые будут подключаться к analyzer
@@ -33,5 +36,3 @@ target_include_directories(${target}
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
 )
 
-include(CTest)
-enable_testing()
